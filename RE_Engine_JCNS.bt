@@ -3,7 +3,7 @@
 //
 //      File: RE_Engine_JCNS.bt
 //   Authors: XenonValstrax
-//   Version: 0.65.14
+//   Version: 0.65.16
 //   Purpose: Parsing Joint Constraints (*.jcns) files from most RE Engine games
 //  Category: RE Engine
 // File Mask: *.jcns.*
@@ -27,6 +27,7 @@
 //     35       -  Resident Evil 9 / PRAGMATA SKETCHBOOK / Monster Hunter Stories 3
 //     36       -  Onimusha Way of the Sword
 //     102      -  Monster Hunter Wilds (post-TU4)
+//     105      -  Monster Hunter Wilds Ascendance OBT
 
 LittleEndian();
 SetUnoptimizedArraysCollapsible(0);
@@ -79,7 +80,7 @@ matrix4x4;
 
 typedef struct
 {
-    uint8 ConstraintFlag_0:1 <name="ConstraintFlag (isAdd?)", comment="isAdd?">;
+    uint8 ConstraintFlag_0:1 <name="ConstraintFlag (blend?)", comment="blend?">;
     uint8 ConstraintFlag_1:1;
     uint8 ConstraintFlag_2:1;
     uint8 ConstraintFlag_3:1;
@@ -322,6 +323,30 @@ uint32 murmurhash3_32(wstring key)
 
 
 //————————————————/* - STRUCTS - */————————————————//
+
+typedef struct
+{
+    uint32 UnknownUInt32;
+    if (_ > 0)
+    {
+        uint32 UnknownIndex;
+        uint8  A <bgcolor=cBlack>;
+        uint8  B <bgcolor=cBlack>;
+        uint8  C <bgcolor=cBlack>;
+        uint8  D <bgcolor=cBlack>;
+        local string readStr = Str("%u: %u [%u, %u, %u, %u]", UnknownUInt32, UnknownIndex, A, B, C, D);
+    }
+    else
+    {
+        uint8  A <bgcolor=cBlack>;
+        uint8  B <bgcolor=cBlack>;
+        uint8  C <bgcolor=cBlack>;
+        uint8  D <bgcolor=cBlack>;
+        local string readStr = Str("%u: [%u, %u, %u, %u]", UnknownUInt32, A, B, C, D);
+    }
+} 
+UnknownStruct_01 <read=readStr, optimize=false>;
+
 // -- SECTION 0 --
 // struct ConeDriver_v2
 typedef struct
@@ -343,7 +368,7 @@ typedef struct
     uint8          UnknownUInt8;
     uint8          UnknownUInt8;
     uint8          UnknownUInt8;
-}
+} 
 ConeDriver_v2 <read=Str("%s : [%08Xh] -- %08Xh", Name.WString, JointHash.Hash, ParentJointHash.Hash), optimize=false>;
 
 // struct ConeDriver_v1
@@ -427,7 +452,7 @@ typedef struct
         ConeDriverInfo[Count] <read=Str("(%u) %s : %f", ConeDriverIndex, parentof(parentof(parentof(parentof(this)))).ConeDrivers.ConeDriver[ConeDriverIndex].Name.WString, AngleDeg), optimize=false>;
     }
     FSeek(ReturnPos);
-}
+} 
 ConeDriverInfoList <name="Constraint: Cone Driver List", read=Str("< %u Constraint Cone Driver(s) >", Count), fgcolor=cLtYellow>;
 
 // struct SourceExtraInfo
@@ -458,8 +483,15 @@ typedef struct
     }
     else
     { hash           SourceHash <name="Source: Hash", comment="Hash here is read from file directly.">; }
-    uint16           ComplexMappingInfoCount <fgcolor=cLtGreen>;
-    uint16           UnknownUInt16 <fgcolor=cLtBlue>;
+    if (Version >= 105)
+    {
+        int32        UnknownInt32;
+    }
+    else
+    {
+        uint16       ComplexMappingInfoCount <fgcolor=cLtGreen>;
+        uint16       UnknownUInt16 <fgcolor=cLtBlue>;
+    }
     UpdateTimingID   UpdateTiming <name="UnknownUInt8 (UpdateTiming?)", comment="Not sure.">;
     TransformIDSrc   Transformation <name="UnknownUInt8 (Transformation?)", comment="Not sure.">;
     AxisID           SourceAxis <name="Source: Axis">;
@@ -471,6 +503,12 @@ typedef struct
     range3           MapFromRange <name="MapFrom: Range">;
     range3           MapToRange <name="MapTo: Range">;
     vec4             UnknownVector4D;
+    if (Version >= 105)
+    {
+        uint16       ComplexMappingInfoCount <fgcolor=cLtGreen>;
+        uint16       UnknownUInt16 <fgcolor=cLtBlue>;
+        float        UnknownFloat32;
+    }
     
     returnPos = FTell();
     FSeek(ComplexMappingInfoOffset);
@@ -482,6 +520,7 @@ typedef struct
     if (ComplexMappingInfoCount > 0) // Prevent warnings
     { ComplexSrcMapping ComplexMappingInfo[ComplexMappingInfoCount] <fgcolor=cLtGreen, optimize=false>; }
     FSeek(returnPos);
+    
     
     local string readStr;
     local hash readHash = murmurhash3_32(SourceName.WString);
@@ -895,41 +934,56 @@ typedef struct
     } Tags <comment="Usually the same in most files from diffent RE games.">;
     FSeek(Tags.DataEntry);
                        // Just some OCD's...
-                       uint64 ConeDriverTableEntry <format=hex>;
-                       uint64 ConstraintInfoEntry <format=hex>;
-                       uint64 ObjectSettingEntry <format=hex>;
-                       uint64 RotExpressionInfoEntry <format=hex>;
-                       uint64 RotExpressionMapEntry <format=hex>;
-    if (Version >= 35) uint64 RotExpressionSourceHashIndicesEntry <format=hex>;
-    if (Version >= 35) uint64 RotExpressionHashIndicesEntry <format=hex>;
-                       uint64 SkinConstraintTableEntry <format=hex>;
-    if (Version >= 29) uint64 SkinConstraintSourceTableEntry <format=hex>;
-    if (Version >= 12) uint64 AimConstraintTableEntry <format=hex>;
-    if (Version >= 22) uint64 MaterialConstraintInfoEntry <format=hex>;
-    if (Version >= 29) uint64 JointExportGraphInfoEntry <format=hex>;
-    if (Version >= 16) uint64 SectionTableEntry <format=hex>;
-    if (Version >  16) uint64 DependencyTableEntry <format=hex>;
-    if (Version >= 35) uint64 HashTableEntry <format=hex>;
-    if (Version >= 36) uint64 SkinConstraintHashTableEntry;
+    if (Version >= 105) uint64 UnknownStructEntry <format=hex>;
+                        uint64 ConeDriverTableEntry <format=hex>;
+                        uint64 ConstraintInfoEntry <format=hex>;
+                        uint64 ObjectSettingEntry <format=hex>;
+                        uint64 RotExpressionInfoEntry <format=hex>;
+                        uint64 RotExpressionMapEntry <format=hex>;
+    if (Version >= 35)  uint64 RotExpressionSourceHashIndicesEntry <format=hex>;
+    if (Version >= 35)  uint64 RotExpressionHashIndicesEntry <format=hex>;
+                        uint64 SkinConstraintTableEntry <format=hex>;
+    if (Version >= 29)  uint64 SkinConstraintSourceTableEntry <format=hex>;
+    if (Version >= 12)  uint64 AimConstraintTableEntry <format=hex>;
+    if (Version >= 22)  uint64 MaterialConstraintInfoEntry <format=hex>;
+    if (Version >= 29)  uint64 JointExportGraphInfoEntry <format=hex>;
+    if (Version >= 16)  uint64 SectionTableEntry <format=hex>;
+    if (Version >  16)  uint64 DependencyTableEntry <format=hex>;
+    if (Version >= 35)  uint64 HashTableEntry <format=hex>;
+    if (Version >= 36)  uint64 SkinConstraintHashTableEntry;
     
-    if (Version >= 35) int32  HashTableItemCount;
-                       uint16 ConeDriverCount;
-                       uint16 ConstraintCount;
-    if (Version >= 16) uint16 DependencyCount;
-                       uint16 ObjectSettingCount;
-                       uint16 RotExpressionInfoCount;
-                       uint16 RotExpressionMapCount;
-                       uint16 SkinConstraintCount;
-    if (Version >= 36) uint16 SkinConstraintHashTableItemCount;
-    if (Version >= 29) uint16 SkinConstraintSourceCount;
-    if (Version >= 12) uint16 AimConstraintCount;
-    if (Version >= 22) uint16 MaterialConstraintInfoCount;
+    if (Version >= 35)  int32  HashTableItemCount;
+                        uint16 UnknownStructCount;
+                        uint16 ConeDriverCount;
+                        uint16 ConstraintCount;
+    if (Version >= 16)  uint16 DependencyCount;
+                        uint16 ObjectSettingCount;
+                        uint16 RotExpressionInfoCount;
+                        uint16 RotExpressionMapCount;
+                        uint16 SkinConstraintCount;
+    if (Version >= 36)  uint16 SkinConstraintHashTableItemCount;
+    if (Version >= 29)  uint16 SkinConstraintSourceCount;
+    if (Version >= 12)  uint16 AimConstraintCount;
+    if (Version >= 22)  uint16 MaterialConstraintInfoCount;
     if (Version >= 35 
-    && Version != 102) uint16 UnknownUInt16;
-    if (Version >= 29) uint8  SectionCount;
-                       uint8  Padding[16 - FTell() % 16];
+    && Version < 102)  uint16 UnknownUInt16;
+    if (Version >= 29)  uint8  SectionCount;
+                        uint8  UnknownUInt8;
+                        uint8  UnknownUInt8;
+                        uint8  UnknownUInt8;
+                        uint8  Padding[(16 - FTell() % 16) * (FTell() % 16 != 0)];
 } 
 HEADER <name="JCNS Header">;
+
+typedef struct 
+{
+    for (_ = 0; _ < header.UnknownStructCount; ++_)
+    {
+        UnknownStruct_01 UnknownStruct;
+    }
+    uint32 UnknownUInt32;
+}
+UNKNSTRUCTLIST <name="JCNS Unknown Struct List", read=header.UnknownStructCount, fgcolor=0xAC97D3>;
 
 typedef struct 
 {
@@ -1060,6 +1114,12 @@ HASHTBL <name="JCNS Hash Table", open=true, fgcolor=0x45C032>;
 //—————————————————/* - FILES - */—————————————————//
 uint32 Version;
 HEADER header;
+
+if (Version >= 105 && header.UnknownStructCount > 0)
+{
+    FSeek(header.UnknownStructEntry);
+    UNKNSTRUCTLIST UnknownStructList;
+}
 
 if (header.ConeDriverCount > 0 || header.ConstraintCount > 0)
 {
