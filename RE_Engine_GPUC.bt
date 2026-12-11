@@ -1,0 +1,1325 @@
+//------------------------------------------------
+//--- 010 Editor v15.0.1 Binary Template
+//
+//      File: RE_Engine_GPUC.bt
+//   Authors: XenonValstax
+//   Version: 0.2.1
+//   Purpose: Parsing GPU Cloth (*.gpuc/*.gclo) files from most RE Engine games
+//  Category: RE Engine
+// File Mask: *.gpuc.*,*.gclo.*
+//  ID Bytes: 47 43 4C 4F
+//   History: 
+//------------------------------------------------
+// - STILL WIP. Not sure everything is correct -
+//
+// < SUPPORTED GAMES / VERSIONS >
+//    Monster Hunter Wilds:
+//         241111720
+//         241111734
+//         241111744
+//         241111747
+//         241111760
+//    Resident Evil 9:
+//         250925365
+//
+//   Credit: @alphaZomega for RE8_GPUC.bt
+
+LittleEndian();
+local uint64 _ <hidden=true>;
+local uint64 returnPos = 0;
+
+typedef uint16 NormalizedUInt16 <read=Str("%f", (this / 65535.0)), write="">;
+
+typedef uint8 NormalizedUInt8 <read=Str("%f", (this / 255.0)), write="">;
+
+typedef struct
+{
+    float X;
+    float Y;
+    float Z;
+}
+vec3f32 <read=Str("[%f, %f, %f]", this.X, this.Y, this.Z), write="">;
+
+typedef struct
+{
+    float X;
+    float Y;
+    float Z;
+    float W;
+}
+vec4f32 <read=Str("[%f, %f, %f, %f]", this.X, this.Y, this.Z, this.W), write="">;
+
+typedef struct
+{
+    NormalizedUInt8 X;
+    NormalizedUInt8 Y;
+    NormalizedUInt8 Z;
+    NormalizedUInt8 W;
+}
+vec4u8n <read=Str("[%f, %f, %f, %f]", this.X / 255.0, this.Y / 255.0, this.Z / 255.0, this.W / 255.0), write="">;
+
+typedef struct
+{
+    struct
+    {
+        float column;
+        float column;
+        float column;
+        float column;
+    } row[4] <read=Str("[%f, %f, %f, %f]", this.column[0], this.column[1], this.column[2], this.column[3]), optimize=false>;
+}
+matrix4x4;
+
+// WStringOffset
+typedef struct 
+{
+    uint64 WStrOffset;
+    if (WStrOffset != 0)
+    {
+        local uint64 ReturnPos = FTell();
+        FSeek(WStrOffset);
+        wstring WString <bgcolor=0x666666, fgcolor=0xFF00FA>;
+        FSeek(ReturnPos);
+    }
+    else local wstring WString = "(NULL)";
+} 
+WStringOffset <read=WString, write=WriteWStrStringOffset(Str(value), WStrOffset, WString)>;
+
+typedef uint32 hash <format=hex>;
+
+typedef struct { wstring WideString; } wstr_t <read=WideString, optimize=false>;
+
+
+
+typedef struct 
+{
+    WStringOffset NameStr;
+    hash          NameHash;
+    uint32        PaddingA;
+    GUID          Guid;
+    float         UnknownFloat32[4];
+    int32         UnknownInt32[4];
+} 
+structPartInfo <bgcolor=0x000000, fgcolor=0xC8C8C8, read=NameStr.WString, optimize=false>;
+
+typedef struct 
+{
+    float        Weight;
+    float        Radius;
+    float        InverseMass;
+    if (Version >= 241111720)
+    {
+        float    MaxDistanceX;
+        float    MaxDistanceY;
+        float    MaxDistanceZ;
+    }
+    else
+    {
+        float    MaxDistance;
+    }
+    float        BackstopRadius;
+    DWORD        UnknownDWORDGroup1[5];
+    uint8        CollisionPlaneBits[4];
+    uint8        CollisionSphereBits[4];
+    int32        PartID;
+    int32        ConfigID;
+    int8         ControlPointIndices[4];
+    int16        InitialDistances[2];
+    vec3f32      Position;
+    vec4u8n      Normal;
+    DWORD        UnknownDWORDGroup2[5];
+} 
+structControlPoint <bgcolor=0x00005A, fgcolor=0xAAAAFF, optimize=true>;
+
+typedef struct 
+{
+    uint16           IndexA;
+    uint16           IndexB;
+    float            RestLength;
+    NormalizedUInt16 Stiffness;
+    NormalizedUInt16 StiffnessMultiplier;
+    NormalizedUInt16 StretchLimit;
+    NormalizedUInt16 CompressionLimit;
+} 
+structDistanceLink <read=Str("[%u %u]", this.IndexA, this.IndexB), bgcolor=0x5A0053, fgcolor=0xFF00C8>;
+
+typedef struct 
+{
+    uint16 IndexA;
+    uint16 IndexB;
+    uint16 IndexC;
+    FSkip(2);
+    if (Version >= 241111734)
+    {
+        NormalizedUInt16 UnknownNormalizedUInt16;
+        NormalizedUInt16 UnknownNormalizedUInt16;
+        NormalizedUInt16 UnknownNormalizedUInt16;
+        NormalizedUInt16 UnknownNormalizedUInt16;
+        NormalizedUInt16 UnknownNormalizedUInt16;
+        NormalizedUInt16 UnknownNormalizedUInt16;
+    }
+} 
+structTriangle <read=Str("%u %u %u", this.IndexA, this.IndexB, this.IndexC), bgcolor=0x5A0000, fgcolor=0xFFAAAA, optimize=true>;
+
+typedef struct 
+{
+    uint16 IndexA;
+    uint16 IndexB;
+    uint16 UnknownUInt16;
+    uint16 UnknownUInt16;
+} 
+structCollisionEdge <read=Str("[%u %u]", IndexA, IndexB), bgcolor=0x005A00, fgcolor=0x00C800, optimize=true>;
+
+typedef struct 
+{
+    uint32 ControlPoints;
+    uint32 Triangles;
+    uint32 DistanceLinks;
+    uint32 CollisionEdges;
+    uint32 DistanceLinkGroups;
+    uint32 CollisionEdgeGroups;
+    uint32 Joints;
+    uint32 UnknownUInt32;
+    uint32 UnknownUInt32;
+    uint32 StartControlPoints;
+    uint32 StartTriangle;
+    uint32 StartDistanceLink;
+    uint32 StartCollisionEdge;
+    uint32 StartDistanceLinkGroup;
+    uint32 StartCollisionEdgeGroup;
+    uint32 StartJoint;
+    uint32 UnknownUInt32;
+    uint32 UnknownUInt32;
+    uint32 UnknownUInt32;
+    uint32 UnknownUInt32;
+} 
+structBatchInfo <bgcolor=cDkAqua, fgcolor=cAqua>;
+
+typedef struct
+{
+    float  WeightScale;
+    uint16 UnknownUInt16;
+    hfloat NodeParameter;
+    hfloat NodeParameter;
+    hfloat NodeParameter;
+    hfloat NodeParameter;
+    hfloat NodeParameter;
+} 
+structFCLayerNode;
+
+typedef struct
+{
+    if (Version >= 250925365)
+    {
+        structFCLayerNode Nodes[3];
+    }
+    else if (Version >= 241111720)
+    {
+        structFCLayerNode Nodes[2];
+    }
+}
+structFCLayer <bgcolor=0x732732, optimize=false>;
+
+typedef struct 
+{
+    //local uint64 returnPos;
+    uint32  NameHash <format=hex, comment="Usually 4C2546C8h (\"DefaultConfig\")">;
+    uint32  PaddingA[3];
+    GUID    Guid;
+    uint32  UnknownUInt32;
+    if (Version >= 241111720)
+    {
+        float   UnknownFloat32;
+        float   UnknownFloat32;
+        float   UnknownFloat32;
+        float   UnknownFloat32;
+    }
+    float   UnknownFloat32;
+    uint32  UnknownUInt32;
+    uint32  UnknownUInt32;
+    float   UnknownFloat32;
+    float   UnknownFloat32;
+    float   UnknownFloat32;
+    float   UnknownFloat32;
+    uint32  FCLayerInputNodeCount;
+    float   UnknownFloat32;
+    float   UnknownFloat32;
+    float   UnknownFloat32;
+    float   UnknownFloat32;
+    float   UnknownFloat32;
+    float   UnknownFloat32;
+    float   UnknownFloat32;
+    uint64  FCLayerInputNodesPtr <format=hex>;
+    returnPos = FTell();
+    FSeek(FCLayerInputNodesPtr);
+    structFCLayerNode FCLayerInputNodes[FCLayerInputNodeCount];
+    FSeek(returnPos);
+    uint32  FCLayerOutputNodeCount;
+    float   UnknownFloat32;
+    float   UnknownFloat32;
+    float   UnknownFloat32;
+    float   UnknownFloat32;
+    float   UnknownFloat32;
+    float   UnknownFloat32;
+    float   UnknownFloat32;
+    uint64  FCLayerOutputNodesPtr <format=hex>;
+    returnPos = FTell();
+    FSeek(FCLayerOutputNodesPtr);
+    structFCLayerNode FCLayerOutputNodes[FCLayerOutputNodeCount];
+    FSeek(returnPos);
+    uint32  UnknownUInt32;
+    float   VelocityDamping;
+	float   BlendAmountTranslation;
+	float   BlendAmountRotation;
+	float   SimulationStrength;
+    float   SimulationBlend;
+    float   GravityFactor;
+    uint32  PaddingB;
+} 
+structConfigInfo <read=Str("%Xh", NameHash), bgcolor=0x213124, fgcolor=0x96DE21, optimize=false>;
+
+typedef struct 
+{
+    DWORD  UnknownDWORD;
+    uint32 ControlPoints;
+    uint32 Triangles;
+    uint32 DistanceLinks;
+    uint32 CollisionEdges;
+    uint32 DistanceLinkGroups;
+    uint32 CollisionEdgeGroups;
+    uint32 Joints;
+    uint32 UnknownUInt32;
+    uint32 UnknownUInt32;
+    uint32 StartControlPoints;
+    uint32 StartTriangle;
+    uint32 StartDistanceLink;
+    uint32 StartCollisionEdge;
+    uint32 StartDistanceLinkGroup;
+    uint32 StartCollisionEdgeGroup;
+    uint32 StartJoint;
+    uint32 UnknownUInt32;
+    uint32 UnknownUInt32;
+    uint32 UnknownUInt32;
+    uint32 UnknownUInt32;
+    uint32 UnknownUInt32;
+    uint32 UnknownUInt32;
+    uint32 UnknownUInt32;
+} 
+structComponentList2 <bgcolor=cDkYellow, fgcolor=cLtYellow>;
+
+typedef struct 
+{
+    DWORD  UnknownDWORD;
+    uint32 ControlPoints;
+    DWORD  UnknownDWORD;
+    uint32 Triangles;
+    DWORD  UnknownDWORD;
+    uint32 DistanceLinks;
+    DWORD  UnknownDWORD;
+    uint32 CollisionEdges;
+    DWORD  UnknownDWORD;
+    DWORD  UnknownDWORD;
+    DWORD  UnknownDWORD;
+    DWORD  UnknownDWORD;
+    DWORD  UnknownDWORD;
+    DWORD  UnknownDWORD;
+    DWORD  UnknownDWORD;
+    uint32 Joints;
+    DWORD  UnknownDWORD;
+    DWORD  UnknownDWORD;
+    DWORD  UnknownDWORD;
+    uint32 UnknownUInt32;
+} 
+structComponentList3 <bgcolor=cDkGreen, fgcolor=cLtGreen>;
+
+typedef struct 
+{
+    int16 PointIndex;
+    uint8 TriangleIndex;
+    NormalizedUInt8 UnknownNormalizedUInt8;
+} 
+structPointTriangleContactDesc <read=Str("%d %u: %f", PointIndex, TriangleIndex, UnknownNormalizedUInt8/255.0), bgcolor=0xAE6A6A, fgcolor=0xFFECEC>;
+
+typedef struct
+{
+    hash PrimaryJointNameHash;
+    hash SecondaryJointNameHash;
+    QWORD PaddingA;
+    float VertexRadiusA[10];
+    float VertexRadiusB[10];
+    /*float VertexRadiusA[6];
+    float VertexRadiusB[6];
+    float VertexRadiusC[6];
+    float UnknownFloat32;
+    float UnknownFloat32;*/
+}
+structCollisionCapsule <bgcolor=0x2167DE, fgcolor=0xD4D4D4>;
+
+typedef struct 
+{
+    hfloat UnknownFloat16[24];
+} 
+structUnknown02 <bgcolor=0x6F6A6A, fgcolor=0xD4D4D4>;
+
+typedef struct
+{
+    if (Version >= 241111760)
+    {
+        switch (header.MaxDeformWeightCount)
+        {
+        case 1:
+            hfloat Weight;
+            int16  ControlPointIndex;
+            uint8  UnknownUInt8;
+            uint8  UnknownUInt8;
+            uint8  UnknownUInt8;
+            uint8  UnknownUInt8;
+            break;
+        case 8:
+            int32 ControlPointIndex;
+            float Weight;
+            int32 ControlPointIndex;
+            float Weight;
+            int32 ControlPointIndex;
+            float Weight;
+            int32 ControlPointIndex;
+            float Weight;
+            int32 ControlPointIndex;
+            float Weight;
+            int32 ControlPointIndex;
+            float Weight;
+            int32 ControlPointIndex;
+            float Weight;
+            int32 ControlPointIndex;
+            float Weight;
+            break;
+        }
+    }
+    else
+    {
+        int32 ControlPointIndex;
+        float Weight;
+        int32 ControlPointIndex;
+        float Weight;
+        int32 ControlPointIndex;
+        float Weight;
+        int32 ControlPointIndex;
+        float Weight;
+        int32 ControlPointIndex;
+        float Weight;
+        int32 ControlPointIndex;
+        float Weight;
+        int32 ControlPointIndex;
+        float Weight;
+        int32 ControlPointIndex;
+        float Weight;
+    }
+}
+structDeformInfo <optimize=true>;
+
+typedef struct
+{
+    matrix4x4 UnknownMatrix4x4[6];
+}
+structUnknownDeformInfo;
+
+typedef struct 
+{
+    vec4f32 UnknownVector4D[header.ControlPointCount];
+} 
+structUnknownControlPointInfo <bgcolor=cDkPurple, fgcolor=cLtPurple, optimize=true>;
+
+typedef struct
+{
+    float MassScale;
+    float ShearStiffness;
+    float BendStiffness;
+    float UserColor[3];
+}
+structDebugControlPoint;
+
+
+
+local uint32 Version = Atoi(StrDel(FileNameGetExtension(GetFileName()),0,1));
+
+// General header (I don't think it's a good idea)
+/* struct HEADER
+{
+    char   Signature[4];
+    if (Version >= 250925365)
+    {
+        uint32 GCLOSize;
+        hash   UnknownHash;
+        hash   UnknownHash;
+        DWORD  UnknownDWORD;
+        DWORD  UnknownDWORD;
+        DWORD  UnknownDWORD;
+    }
+    else if (Version >= 241111720)
+    {
+        hash   UnknownHash;
+        uint32 GCLOSize;
+    }
+    else if (Version >= 231011972)
+    {
+        hash   UnknownHash;
+        uint32 GCLOSize;
+        DWORD  UnknownDWORD;
+        DWORD  UnknownDWORD;
+    }
+    else
+    {
+        uint32 GCLOSize;
+    }
+    uint32 ControlPointCount;
+    uint32 TriangleCount;
+    uint32 DistanceLinkCount;
+    uint32 CollisionEdgeCount;
+    uint32 DistanceLinkGroupCount;
+    uint32 CollisionEdgeGroupCount;
+    uint32 PartInfoCount;
+    uint32 BatchInfoCount;
+    uint32 ConfigInfoCount;
+    if (Version >= 231011972)
+    {
+        uint32 ComponentList2Count;
+        uint32 DeformInfoCount;
+        uint32 MaxDeformWeightCount;
+    }
+    hfloat UnknownFloat16;
+    uint16 NativeJointCount;
+    if (Version >= 250925365)
+    {
+        DWORD  UnknownDWORDGroup0[7];
+        uint32 JointMapCount;
+    }
+    else if (Version >= 241111747)
+    {
+        DWORD  UnknownDWORDGroup0[6];
+        uint32 JointMapCount;
+        uint32 UnknownUInt32;
+    }
+    else if (Version >= 241111744)
+    {
+        DWORD  UnknownDWORDGroup0[5];
+        uint32 JointMapCount;
+        uint32 UnknownUInt32;
+        uint32 UnknownUInt32;
+    }
+    else if (Version >= 241111720)
+    {
+        DWORD  UnknownDWORDGroup0[8];
+    }
+    else if (Version >= 231011972)
+    {
+        DWORD  UnknownDWORDGroup0[12];
+    }
+    uint32 UnknownUInt32;
+    uint32 Unknown2Count;
+    DWORD  UnknownDWORDGroup1[4];
+    float  Stickiness;
+    uint32 UnknownUInt32;
+    uint32 MaxJointCount;
+    DWORD  UnknownDWORDGroup2[3];
+    float  Domain[8];
+    uint64 ControlPointListEntry <format=hex>;
+    uint64 TriangleListEntry <format=hex>;
+    uint64 DistanceLinkListEntry <format=hex>;
+    uint64 CollisionEdgeListEntry <format=hex>;
+    uint64 DistanceLinkGroupEntry <format=hex>;
+    uint64 CollisionEdgeGroupEntry <format=hex>;
+    uint64 PartInfoEntry <format=hex>;
+    uint64 PartsListEntry <format=hex>;
+    uint64 ConfigInfoEntry <format=hex>;
+    uint64 UnknownUInt64 <format=hex>;
+    uint64 ComponentList2Entry <format=hex>;
+    if (Version >= 241111744)
+    {
+        uint64 JointMapEntry <format=hex>;
+    }
+    uint64 FullyConnectedLayerEntry <format=hex>;
+    uint64 ComponentList3Entry <format=hex>;
+    uint64 UnknownUInt64 <format=hex>;
+    uint64 UnknownUInt64 <format=hex>;
+    uint64 Unknown2Entry <format=hex>;
+    uint64 UnknownUInt64 <format=hex>;
+    if (Version >= 241111747)
+    {
+        uint64 BatchInfoStringListEntry <format=hex>;
+        uint64 UnknownEntry5 <format=hex>;
+        uint64 UnknownEntry6 <format=hex>;
+    }
+    else
+    {
+        uint64 UnknownEntry5 <format=hex>;
+        uint64 UnknownEntry6 <format=hex>;
+        uint64 BatchInfoStringListEntry <format=hex>;
+    }
+    uint64 Unknown7Entry <format=hex>;
+    if (Version >= 241111747)
+    {
+        uint64 Unknown8Entry <format=hex>;
+    }
+    uint64 DeformTriangleListEntry <format=hex>;
+    uint64 DeformInfoEntry <format=hex>;
+    uint64 UnknownDeformInfoEntry <format=hex>;
+    uint64 UnknownControlPointInfoEntry <format=hex>;
+    uint64 UnknownEntry9 <format=hex>;
+    uint64 DebugControlPointsEntry <format=hex>;
+    uint64 DebugDistanceLinksEntry <format=hex>;
+    if (Version == 241111744)
+    {
+        uint64 Padding <hidden=true>;
+    }
+} header <name="GPUC Header">; */
+
+
+// Individual header (I prefer this one)
+struct HEADER
+{
+    
+    char   Signature[4];
+    switch (Version)
+    {
+    case 250925365:  // RE9
+        uint32 GCLOSize <format=hex>;
+        hash   UnknownHash;
+        hash   UnknownHash;
+        DWORD  UnknownDWORD;
+        DWORD  UnknownDWORD;
+        DWORD  UnknownDWORD;
+        uint32 ControlPointCount;
+        uint32 TriangleCount;
+        uint32 DistanceLinkCount;
+        uint32 CollisionEdgeCount;
+        uint32 DistanceLinkGroupCount;
+        uint32 CollisionEdgeGroupCount;
+        uint32 PartInfoCount;
+        uint32 BatchInfoCount;
+        uint32 ConfigInfoCount;
+        uint32 ComponentList2Count;
+        uint32 DeformInfoCount;
+        uint32 MaxDeformWeightCount;
+        hfloat UnknownFloat16;
+        uint16 NativeJointCount;
+        uint32 Unknown9Count;
+        //DWORD  UnknownDWORDGroup0[6];
+        uint32 UnknownUInt32;
+        uint32 UnknownUInt32;
+        uint32 UnknownUInt32;
+        uint32 UnknownUInt32;
+        uint32 UnknownUInt32;
+        uint32 UnknownUInt32;
+        uint32 JointMapCount;
+        uint32 UnknownUInt32;
+        uint16 Unknown2Count;
+        uint16 CollisionCapsuleCount;
+        uint32 UnknownControlPointInfoCount;
+        //DWORD  UnknownDWORDGroup1[3];
+        uint32 UnknownUInt32;
+        uint32 UnknownUInt32;
+        uint32 UnknownUInt32;
+        float  Stickiness;
+        uint32 UnknownUInt32;
+        uint32 MaxJointCount;
+        uint32 PointTriangleContactDescCount;
+        //DWORD  UnknownDWORDGroup2[2];
+        uint32 UnknownUInt32;
+        uint32 UnknownUInt32;
+        float  Domain[8];
+        uint64 ControlPointListEntry <format=hex>;
+        uint64 TriangleListEntry <format=hex>;
+        uint64 DistanceLinkListEntry <format=hex>;
+        uint64 CollisionEdgeListEntry <format=hex>;
+        uint64 DistanceLinkGroupEntry <format=hex>;
+        uint64 CollisionEdgeGroupEntry <format=hex>;
+        uint64 PartInfoEntry <format=hex>;
+        uint64 PartsListEntry <format=hex>;
+        uint64 ConfigInfoEntry <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 ComponentList2Entry <format=hex>;
+        uint64 JointMapEntry <format=hex>;
+        uint64 FullyConnectedLayerEntry <format=hex>;
+        uint64 ComponentList3Entry <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 Unknown2Entry <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 CollisionCapsuleListEntry <format=hex>;
+        uint64 PointTriangleContactDescListEntry <format=hex>;
+        uint64 Unknown6Entry <format=hex>;
+        uint64 Unknown7Entry <format=hex>;
+        uint64 Unknown8Entry <format=hex>;
+        uint64 DeformTriangleListEntry <format=hex>;
+        uint64 DeformInfoEntry <format=hex>;
+        uint64 UnknownDeformInfoEntry <format=hex>;
+        uint64 UnknownControlPointInfoEntry <format=hex>;
+        uint64 Unknown9Entry <format=hex>;
+        uint64 DebugControlPointsEntry <format=hex>;
+        uint64 DebugDistanceLinksEntry <format=hex>;
+        break;
+    case 250604242:  // MHS3
+        hash   UnknownHash;
+        uint32 GCLOSize;
+        uint32 ControlPointCount;
+        uint32 TriangleCount;
+        uint32 DistanceLinkCount;
+        uint32 CollisionEdgeCount;
+        uint32 DistanceLinkGroupCount;
+        uint32 CollisionEdgeGroupCount;
+        uint32 PartInfoCount;
+        uint32 BatchInfoCount;
+        uint32 ConfigInfoCount;
+        uint32 ComponentList2Count;
+        uint32 DeformInfoCount;
+        uint32 MaxDeformWeightCount;
+        hfloat UnknownFloat16;
+        uint16 NativeJointCount;
+        uint32 Unknown9Count;
+        DWORD  UnknownDWORDGroup0[6];
+        uint32 JointMapCount;
+        uint16 UnknownUInt16;
+        uint16 Unknown6Count;
+        uint16 UnknownUInt16;
+        uint16 CollisionCapsuleCount;
+        uint32 UnknownControlPointInfoCount;
+        DWORD  UnknownDWORDGroup1[3];
+        float  Stickiness;
+        uint32 UnknownUInt32;
+        uint32 MaxJointCount;
+        uint32 PointTriangleContactDescCount;
+        DWORD  UnknownDWORDGroup2[2];
+        float  Domain[8];
+        uint64 ControlPointListEntry <format=hex>;
+        uint64 TriangleListEntry <format=hex>;
+        uint64 DistanceLinkListEntry <format=hex>;
+        uint64 CollisionEdgeListEntry <format=hex>;
+        uint64 DistanceLinkGroupEntry <format=hex>;
+        uint64 CollisionEdgeGroupEntry <format=hex>;
+        uint64 PartInfoEntry <format=hex>;
+        uint64 PartsListEntry <format=hex>;
+        uint64 ConfigInfoEntry <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 ComponentList2Entry <format=hex>;
+        uint64 JointMapEntry <format=hex>;
+        uint64 FullyConnectedLayerEntry <format=hex>;
+        uint64 ComponentList3Entry <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 CollisionCapsuleListEntry <format=hex>;
+        uint64 PointTriangleContactDescListEntry <format=hex>;
+        uint64 Unknown6Entry <format=hex>;
+        uint64 BatchInfoStringListEntry <format=hex>;
+        uint64 Unknown7Entry <format=hex>;
+        uint64 DeformTriangleListEntry <format=hex>;
+        uint64 DeformInfoEntry <format=hex>;
+        uint64 UnknownDeformInfoEntry <format=hex>;
+        uint64 UnknownControlPointInfoEntry <format=hex>;
+        uint64 Unknown9Entry <format=hex>;
+        uint64 DebugControlPointsEntry <format=hex>;
+        uint64 DebugDistanceLinksEntry <format=hex>;
+        QWORD  Padding <hidden=true>;
+        break;
+    case 241111760:  // MHWs
+        hash   UnknownHash;
+        uint32 GCLOSize;
+        uint32 ControlPointCount;
+        uint32 TriangleCount;
+        uint32 DistanceLinkCount;
+        uint32 CollisionEdgeCount;
+        uint32 DistanceLinkGroupCount;
+        uint32 CollisionEdgeGroupCount;
+        uint32 PartInfoCount;
+        uint32 BatchInfoCount;
+        uint32 ConfigInfoCount;
+        uint32 ComponentList2Count;
+        uint32 DeformInfoCount;
+        uint32 MaxDeformWeightCount;
+        hfloat UnknownFloat16;
+        uint16 NativeJointCount;
+        uint32 Unknown9Count;
+        DWORD  UnknownDWORDGroup0[5];
+        uint32 JointMapCount;
+        uint32 UnknownUInt32;
+        uint32 UnknownUInt32;
+        uint16 Unknown2Count;
+        uint16 CollisionCapsuleCount;
+        uint32 UnknownControlPointInfoCount;
+        DWORD  UnknownDWORDGroup1[3];
+        float  Stickiness;
+        uint32 UnknownUInt32;
+        uint32 MaxJointCount;
+        uint32 PointTriangleContactDescCount;
+        DWORD  UnknownDWORDGroup2[2];
+        float  Domain[8];
+        uint64 ControlPointListEntry <format=hex>;
+        uint64 TriangleListEntry <format=hex>;
+        uint64 DistanceLinkListEntry <format=hex>;
+        uint64 CollisionEdgeListEntry <format=hex>;
+        uint64 DistanceLinkGroupEntry <format=hex>;
+        uint64 CollisionEdgeGroupEntry <format=hex>;
+        uint64 PartInfoEntry <format=hex>;
+        uint64 PartsListEntry <format=hex>;
+        uint64 ConfigInfoEntry <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 ComponentList2Entry <format=hex>;
+        uint64 JointMapEntry <format=hex>;
+        uint64 FullyConnectedLayerEntry <format=hex>;
+        uint64 ComponentList3Entry <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 Unknown2Entry <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 CollisionCapsuleListEntry <format=hex>;
+        uint64 PointTriangleContactDescListEntry <format=hex>;
+        uint64 Unknown6Entry <format=hex>;
+        uint64 Unknown7Entry <format=hex>;
+        uint64 Unknown8Entry <format=hex>;
+        uint64 DeformTriangleListEntry <format=hex>;
+        uint64 DeformInfoEntry <format=hex>;
+        uint64 UnknownDeformInfoEntry <format=hex>;
+        uint64 UnknownControlPointInfoEntry <format=hex>;
+        uint64 Unknown9Entry <format=hex>;
+        uint64 DebugControlPointsEntry <format=hex>;
+        uint64 DebugDistanceLinksEntry <format=hex>;
+        break;
+    case 241111747:  // MHWs
+        hash   UnknownHash;
+        uint32 GCLOSize;
+        uint32 ControlPointCount;
+        uint32 TriangleCount;
+        uint32 DistanceLinkCount;
+        uint32 CollisionEdgeCount;
+        uint32 DistanceLinkGroupCount;
+        uint32 CollisionEdgeGroupCount;
+        uint32 PartInfoCount;
+        uint32 BatchInfoCount;
+        uint32 ConfigInfoCount;
+        uint32 ComponentList2Count;
+        uint32 DeformInfoCount;
+        uint32 MaxDeformWeightCount;
+        hfloat UnknownFloat16;
+        uint16 NativeJointCount;
+        uint32 Unknown9Count;
+        DWORD  UnknownDWORDGroup0[5];
+        uint32 JointMapCount;
+        uint32 UnknownUInt32;
+        uint32 UnknownUInt32;
+        uint16 Unknown2Count;
+        uint16 CollisionCapsuleCount;
+        uint32 UnknownControlPointInfoCount;
+        DWORD  UnknownDWORDGroup1[3];
+        float  Stickiness;
+        uint32 UnknownUInt32;
+        uint32 MaxJointCount;
+        uint32 PointTriangleContactDescCount;
+        DWORD  UnknownDWORDGroup2[2];
+        float  Domain[8];
+        uint64 ControlPointListEntry <format=hex>;
+        uint64 TriangleListEntry <format=hex>;
+        uint64 DistanceLinkListEntry <format=hex>;
+        uint64 CollisionEdgeListEntry <format=hex>;
+        uint64 DistanceLinkGroupEntry <format=hex>;
+        uint64 CollisionEdgeGroupEntry <format=hex>;
+        uint64 PartInfoEntry <format=hex>;
+        uint64 PartsListEntry <format=hex>;
+        uint64 ConfigInfoEntry <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 ComponentList2Entry <format=hex>;
+        uint64 JointMapEntry <format=hex>;
+        uint64 FullyConnectedLayerEntry <format=hex>;
+        uint64 ComponentList3Entry <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 Unknown2Entry <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 CollisionCapsuleListEntry <format=hex>;
+        uint64 PointTriangleContactDescListEntry <format=hex>;
+        uint64 Unknown6Entry <format=hex>;
+        uint64 Unknown7Entry <format=hex>;
+        uint64 Unknown8Entry <format=hex>;
+        uint64 DeformTriangleListEntry <format=hex>;
+        uint64 DeformInfoEntry <format=hex>;
+        uint64 UnknownDeformInfoEntry <format=hex>;
+        uint64 UnknownControlPointInfoEntry <format=hex>;
+        uint64 Unknown9Entry <format=hex>;
+        uint64 DebugControlPointsEntry <format=hex>;
+        uint64 DebugDistanceLinksEntry <format=hex>;
+        break;
+    case 241111744:  // MHWs
+        hash   UnknownHash;
+        uint32 GCLOSize;
+        uint32 ControlPointCount;
+        uint32 TriangleCount;
+        uint32 DistanceLinkCount;
+        uint32 CollisionEdgeCount;
+        uint32 DistanceLinkGroupCount;
+        uint32 CollisionEdgeGroupCount;
+        uint32 PartInfoCount;
+        uint32 BatchInfoCount;
+        uint32 ConfigInfoCount;
+        uint32 ComponentList2Count;
+        uint32 DeformInfoCount;
+        uint32 MaxDeformWeightCount;
+        hfloat UnknownFloat16;
+        uint16 NativeJointCount;
+        uint32 Unknown9Count;
+        DWORD  UnknownDWORDGroup0[4];
+        uint32 JointMapCount;
+        uint32 UnknownUInt32;
+        uint32 UnknownUInt32;
+        uint32 UnknownUInt32;
+        uint16 Unknown2Count;
+        uint16 CollisionCapsuleCount;
+        uint32 UnknownControlPointInfoCount;
+        DWORD  UnknownDWORDGroup1[3];
+        float  Stickiness;
+        uint32 UnknownUInt32;
+        uint32 MaxJointCount;
+        uint32 PointTriangleContactDescCount;
+        DWORD  UnknownDWORDGroup2[2];
+        float  Domain[8];
+        uint64 ControlPointListEntry <format=hex>;
+        uint64 TriangleListEntry <format=hex>;
+        uint64 DistanceLinkListEntry <format=hex>;
+        uint64 CollisionEdgeListEntry <format=hex>;
+        uint64 DistanceLinkGroupEntry <format=hex>;
+        uint64 CollisionEdgeGroupEntry <format=hex>;
+        uint64 PartInfoEntry <format=hex>;
+        uint64 PartsListEntry <format=hex>;
+        uint64 ConfigInfoEntry <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 ComponentList2Entry <format=hex>;
+        uint64 JointMapEntry <format=hex>;
+        uint64 FullyConnectedLayerEntry <format=hex>;
+        uint64 ComponentList3Entry <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 Unknown2Entry <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 CollisionCapsuleListEntry <format=hex>;
+        uint64 PointTriangleContactDescListEntry <format=hex>;
+        uint64 Unknown6Entry <format=hex>;
+        uint64 Unknown7Entry <format=hex>;
+        uint64 DeformTriangleListEntry <format=hex>;
+        uint64 DeformInfoEntry <format=hex>;
+        uint64 UnknownDeformInfoEntry <format=hex>;
+        uint64 UnknownControlPointInfoEntry <format=hex>;
+        uint64 Unknown9Entry <format=hex>;
+        uint64 DebugControlPointsEntry <format=hex>;
+        uint64 DebugDistanceLinksEntry <format=hex>;
+        QWORD  Padding <hidden=true>;
+        break;
+    case 241111734:  // MHWs
+        hash   UnknownHash;
+        uint32 GCLOSize;
+        uint32 ControlPointCount;
+        uint32 TriangleCount;
+        uint32 DistanceLinkCount;
+        uint32 CollisionEdgeCount;
+        uint32 DistanceLinkGroupCount;
+        uint32 CollisionEdgeGroupCount;
+        uint32 PartInfoCount;
+        uint32 BatchInfoCount;
+        uint32 ConfigInfoCount;
+        uint32 ComponentList2Count;
+        uint32 DeformInfoCount;
+        uint32 MaxDeformWeightCount;
+        hfloat UnknownFloat16;
+        uint16 NativeJointCount;
+        uint32 Unknown9Count;
+        DWORD  UnknownDWORDGroup0[4];
+        uint32 UnknownUInt32;
+        uint32 UnknownUInt32;
+        uint32 UnknownUInt32;
+        uint32 UnknownUInt32;
+        uint16 Unknown2Count;
+        uint16 CollisionCapsuleCount;
+        uint32 UnknownControlPointInfoCount;
+        DWORD  UnknownDWORDGroup1[3];
+        float  Stickiness;
+        uint32 UnknownUInt32;
+        uint32 MaxJointCount;
+        uint32 PointTriangleContactDescCount;
+        DWORD  UnknownDWORDGroup2[2];
+        float  Domain[8];
+        uint64 ControlPointListEntry <format=hex>;
+        uint64 TriangleListEntry <format=hex>;
+        uint64 DistanceLinkListEntry <format=hex>;
+        uint64 CollisionEdgeListEntry <format=hex>;
+        uint64 DistanceLinkGroupEntry <format=hex>;
+        uint64 CollisionEdgeGroupEntry <format=hex>;
+        uint64 PartInfoEntry <format=hex>;
+        uint64 PartsListEntry <format=hex>;
+        uint64 ConfigInfoEntry <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 ComponentList2Entry <format=hex>;
+        uint64 FullyConnectedLayerEntry <format=hex>;
+        uint64 ComponentList3Entry <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 Unknown2Entry <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 CollisionCapsuleListEntry <format=hex>;
+        uint64 PointTriangleContactDescListEntry <format=hex>;
+        uint64 Unknown6Entry <format=hex>;
+        uint64 Unknown7Entry <format=hex>;
+        uint64 DeformTriangleListEntry <format=hex>;
+        uint64 DeformInfoEntry <format=hex>;
+        uint64 UnknownDeformInfoEntry <format=hex>;
+        uint64 UnknownControlPointInfoEntry <format=hex>;
+        uint64 Unknown9Entry <format=hex>;
+        uint64 DebugControlPointsEntry <format=hex>;
+        uint64 DebugDistanceLinksEntry <format=hex>;
+        break;
+    case 241111720:  // MHWs
+        hash   UnknownHash;
+        uint32 GCLOSize;
+        uint32 ControlPointCount;
+        uint32 TriangleCount;
+        uint32 DistanceLinkCount;
+        uint32 CollisionEdgeCount;
+        uint32 DistanceLinkGroupCount;
+        uint32 CollisionEdgeGroupCount;
+        uint32 PartInfoCount;
+        uint32 BatchInfoCount;
+        uint32 ConfigInfoCount;
+        uint32 ComponentList2Count;
+        uint32 DeformInfoCount;
+        uint32 MaxDeformWeightCount;
+        hfloat UnknownFloat16;
+        uint16 NativeJointCount;
+        uint32 Unknown9Count;
+        DWORD  UnknownDWORDGroup0[8];
+        uint16 Unknown2Count;
+        uint16 CollisionCapsuleCount;
+        uint32 UnknownControlPointInfoCount;
+        DWORD  UnknownDWORDGroup1[3];
+        float  Stickiness;
+        uint32 UnknownUInt32;
+        uint32 MaxJointCount;
+        uint32 PointTriangleContactDescCount;
+        DWORD  UnknownDWORDGroup2[2];
+        float  Domain[8];
+        uint64 ControlPointListEntry <format=hex>;
+        uint64 TriangleListEntry <format=hex>;
+        uint64 DistanceLinkListEntry <format=hex>;
+        uint64 CollisionEdgeListEntry <format=hex>;
+        uint64 DistanceLinkGroupEntry <format=hex>;
+        uint64 CollisionEdgeGroupEntry <format=hex>;
+        uint64 PartInfoEntry <format=hex>;
+        uint64 PartsListEntry <format=hex>;
+        uint64 ConfigInfoEntry <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 ComponentList2Entry <format=hex>;
+        uint64 FullyConnectedLayerEntry <format=hex>;
+        uint64 ComponentList3Entry <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 Unknown2Entry <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 CollisionCapsuleListEntry <format=hex>;
+        uint64 PointTriangleContactDescListEntry <format=hex>;
+        uint64 Unknown6Entry <format=hex>;
+        uint64 Unknown7Entry <format=hex>;
+        uint64 DeformTriangleListEntry <format=hex>;
+        uint64 DeformInfoEntry <format=hex>;
+        uint64 UnknownDeformInfoEntry <format=hex>;
+        uint64 UnknownControlPointInfoEntry <format=hex>;
+        uint64 Unknown9Entry <format=hex>;
+        uint64 DebugControlPointsEntry <format=hex>;
+        uint64 DebugDistanceLinksEntry <format=hex>;
+        break;
+    /*case 231011972:  // DD2
+        hash   UnknownHash;
+        uint32 GCLOSize;
+        DWORD  UnknownDWORD;
+        DWORD  UnknownDWORD;
+        uint32 ControlPointCount;
+        uint32 TriangleCount;
+        uint32 DistanceLinkCount;
+        uint32 CollisionEdgeCount;
+        uint32 DistanceLinkGroupCount;
+        uint32 CollisionEdgeGroupCount;
+        uint32 UnknownCount;
+        uint32 PartInfoCount;
+        uint32 BatchInfoCount;
+        uint32 ConfigInfoCount;
+        uint32 DeformInfoCount;
+        uint32 MaxDeformWeightCount;
+        uint32 UnknownUInt32;
+        uint32 UnknownUInt32;
+        uint32 UnknownUInt32;
+        uint32 Unknown2Count;
+        DWORD  UnknownDWORDGroup1[4];
+        float  Stickiness;
+        uint16 UnknownUInt16;
+        uint16 NativeJointCount;
+        uint16 MaxJointCount;
+        uint16 UnknownUInt16;
+        DWORD  UnknownDWORDGroup2[4];
+        float  Domain[8];
+        uint64 ControlPointListEntry <format=hex>;
+        uint64 TriangleListEntry <format=hex>;
+        uint64 DistanceLinkListEntry <format=hex>;
+        uint64 CollisionEdgeListEntry <format=hex>;
+        uint64 DistanceLinkGroupEntry <format=hex>;
+        uint64 CollisionEdgeGroupEntry <format=hex>;
+        uint64 UnknownUInt64;
+        uint64 PartInfoEntry <format=hex>;
+        uint64 PartsListEntry <format=hex>;
+        uint64 ConfigInfoEntry <format=hex>;
+        uint64 FullyConnectedLayerEntry <format=hex>;
+        uint64 ComponentList3Entry <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 UnknownUInt64 <format=hex>;
+        uint64 Unknown2Entry <format=hex>;
+        uint64 BatchInfoStringListEntry <format=hex>;
+        uint64 Unknown7Entry <format=hex>;
+        uint64 DeformTriangleListEntry <format=hex>;
+        //uint64 UnknownDeformInfoEntry <format=hex>;
+        uint64 UnknownControlPointInfoEntry <format=hex>;
+        uint64 UnknownEntry9 <format=hex>;
+        uint64 DebugControlPointsEntry <format=hex>;
+        uint64 DebugDistanceLinksEntry <format=hex>;
+        break;*/
+    case 221108868:  // RE4R
+        uint32 ControlPointCount;
+        uint32 TriangleCount;
+        uint32 DistanceLinkCount;
+        uint32 CollisionEdgeCount;
+        uint32 DistanceLinkGroupCount;
+        uint32 CollisionEdgeGroupCount;
+        uint32 PartInfoCount;
+        uint32 BatchInfoCount;
+        uint32 ConfigInfoCount;
+        uint32 ComponentList2Count;
+        uint32 DeformInfoCount;
+        uint32 MaxDeformWeightCount;
+        hfloat UnknownFloat16;
+        uint16 NativeJointCount;
+        uint32 Unknown9Count;
+        DWORD  UnknownDWORDGroup0[8];
+        uint16 Unknown2Count;
+        uint16 CollisionCapsuleCount;
+        uint32 UnknownControlPointInfoCount;
+        DWORD  UnknownDWORDGroup1[3];
+        float  Stickiness;
+        uint32 UnknownUInt32;
+        uint32 MaxJointCount;
+        uint32 PointTriangleContactDescCount;
+        DWORD  UnknownDWORDGroup2[2];
+        float  Domain[8];
+        break;
+    case 65:  // RE7(RT)
+        uint32 ControlPointCount;
+        uint32 TriangleCount;
+        uint32 DistanceLinkCount;
+        uint32 CollisionEdgeCount;
+        uint32 DistanceLinkGroupCount;
+        uint32 CollisionEdgeGroupCount;
+        uint32 PartInfoCount;
+        uint32 BatchInfoCount;
+        uint32 ConfigInfoCount;
+        uint32 DeformInfoCount;
+        uint16 CollisionPlaneCount;
+        uint16 CollisionSphereCount;
+        uint16 CollisionCapsuleCount;
+        uint16 PaddingA;
+        uint32 CalculateMode;
+        float  Friction;
+        float  Bounce;
+        float  Stickiness;
+        float  MaxVelocity;
+        uint16 NativeJointCount;
+        uint32 MaxJointCount;
+        uint32 MaxBatchControlPoints;
+        uint32 MaxDeformWeightCount;
+        uint32 PointTriangleContactDescCount;
+        uint32 EdgeEdgeContactDescCount;
+        uint32 Status;
+        float  Domain[8];
+        uint64 ControlPointListEntry <format=hex>;
+        uint64 TriangleListEntry <format=hex>;
+        uint64 DistanceLinkListEntry <format=hex>;
+        uint64 CollisionEdgeListEntry <format=hex>;
+        uint64 TriangleGroupEntry <format=hex>;
+        uint64 DistanceLinkGroupEntry <format=hex>;
+        uint64 CollisionEdgeGroupEntry <format=hex>;
+        uint64 PartInfoEntry <format=hex>;
+        uint64 BatchInfoEntry <format=hex>;
+        uint64 ConfigInfoEntry <format=hex>;
+        uint64 DeformInfoEntry <format=hex>;
+        uint64 CollisionPlaneListEntry <format=hex>;
+        uint64 CollisionSphereListEntry <format=hex>;
+        uint64 CollisionCapsuleListEntry <format=hex>;
+        uint64 DebugControlPointsEntry <format=hex>;
+        uint64 DebugDistanceLinksEntry <format=hex>;
+        uint64 PointTriangleContactDescListEntry <format=hex>;
+        uint64 EdgeEdgeContactDescListEntry <format=hex>;
+        break;
+    case 62:  // RE8
+        uint32 ControlPointCount;
+        uint32 TriangleCount;
+        uint32 DistanceLinkCount;
+        uint32 CollisionEdgeCount;
+        uint32 DistanceLinkGroupCount;
+        uint32 CollisionEdgeGroupCount;
+        uint32 PartInfoCount;
+        uint32 BatchInfoCount;
+        uint32 ConfigInfoCount;
+        uint32 DeformInfoCount;
+        uint16 CollisionPlaneCount;
+        uint16 CollisionSphereCount;
+        uint16 CollisionCapsuleCount;
+        uint16 PaddingA;
+        uint32 CalculateMode;
+        float  Friction;
+        float  Bounce;
+        float  Stickiness;
+        float  MaxVelocity;
+        uint16 NativeJointCount;
+        uint32 MaxJointCount;
+        uint32 MaxBatchControlPoints;
+        uint32 MaxDeformWeightCount;
+        uint32 PointTriangleContactDescCount;
+        uint32 EdgeEdgeContactDescCount;
+        uint32 Status;
+        float  Domain[8];
+        uint64 ControlPointListEntry <format=hex>;
+        uint64 TriangleListEntry <format=hex>;
+        uint64 DistanceLinkListEntry <format=hex>;
+        uint64 CollisionEdgeListEntry <format=hex>;
+        uint64 TriangleGroupEntry <format=hex>;
+        uint64 DistanceLinkGroupEntry <format=hex>;
+        uint64 CollisionEdgeGroupEntry <format=hex>;
+        uint64 PartInfoEntry <format=hex>;
+        uint64 BatchInfoEntry <format=hex>;
+        uint64 ConfigInfoEntry <format=hex>;
+        uint64 DeformInfoEntry <format=hex>;
+        uint64 CollisionPlaneListEntry <format=hex>;
+        uint64 CollisionSphereListEntry <format=hex>;
+        uint64 CollisionCapsuleListEntry <format=hex>;
+        uint64 DebugControlPointsEntry <format=hex>;
+        uint64 DebugDistanceLinksEntry <format=hex>;
+        uint64 PointTriangleContactDescListEntry <format=hex>;
+        uint64 EdgeEdgeContactDescListEntry <format=hex>;
+        break;
+    case 8:  // RE2R(non-RT)
+        uint32 ControlPointCount;
+        uint32 TriangleCount;
+        uint32 DistanceLinkCount;
+        uint32 CollisionEdgeCount;
+        uint32 DistanceLinkGroupCount;
+        uint32 CollisionEdgeGroupCount;
+        uint32 PartInfoCount;
+        uint32 BatchInfoCount;
+        uint32 ConfigInfoCount;
+        uint32 DeformInfoCount;
+        uint32 CalculateMode;
+        float  Friction;
+        float  Bounce;
+        float  Stickiness;
+        float  MaxVelocity;
+        float  Domain[4];
+        uint64 ControlPointListEntry <format=hex>;
+        uint64 TriangleListEntry <format=hex>;
+        uint64 DistanceLinkListEntry <format=hex>;
+        uint64 CollisionEdgeListEntry <format=hex>;
+        uint64 TriangleGroupEntry <format=hex>;
+        uint64 DistanceLinkGroupEntry <format=hex>;
+        uint64 CollisionEdgeGroupEntry <format=hex>;
+        uint64 PartInfoEntry <format=hex>;
+        uint64 BatchInfoEntry <format=hex>;
+        uint64 ConfigInfoEntry <format=hex>;
+        break;
+    default:
+        uint32 GCLOSize;
+        break;
+    }
+} header <name="GCLO Header">;
+
+
+typedef struct
+{
+    FSeek(header.PartInfoEntry);
+    structPartInfo PartInfo[header.PartInfoCount];
+    FSeek(header.PartsListEntry);
+    structBatchInfo BatchInfo[header.BatchInfoCount];
+    FSeek(header.ConfigInfoEntry);
+    structConfigInfo ConfigInfo[header.ConfigInfoCount];
+    if (Version >= 241111720)
+    {
+        FSeek(header.ComponentList2Entry);
+        structComponentList2 ComponentLists2[header.ComponentList2Count];
+    }
+    if (Version >= 241111744)
+    {
+        FSeek(header.JointMapEntry);
+        if (header.JointMapCount > 0) uint32 JointMap[header.JointMapCount] <bgcolor=0x004C40>;
+        else uint32 JointMap[1] <bgcolor=0x004C40>;
+    }
+    /*
+    FSeek(header.FullyConnectedLayerEntry);
+    structFCLayer FullyConnectedLayer[header.ConfigInfoCount * 2];
+    */
+    FSeek(header.ComponentList3Entry);
+    structComponentList3 ComponentLists3[header.ConfigInfoCount];
+    FSeek(header.ControlPointListEntry);
+    structControlPoint ControlPoints[header.ControlPointCount];
+    FSeek(header.DistanceLinkListEntry);
+    structDistanceLink DistanceLinks[header.DistanceLinkCount];
+    FSeek(header.TriangleListEntry);
+    structTriangle Triangles[header.TriangleCount];
+    FSeek(header.CollisionEdgeListEntry);
+    structCollisionEdge CollisionEdges[header.CollisionEdgeCount];
+    FSeek(header.DistanceLinkGroupEntry);
+    uint32 DistanceLinkGroupCounts[header.DistanceLinkGroupCount] <bgcolor=0x4C0040>;
+    FSeek(header.CollisionEdgeGroupEntry);
+    uint32 CollisionEdgeGroupCounts[header.CollisionEdgeGroupCount] <bgcolor=0x004C00>;
+    if (header.PointTriangleContactDescCount > 0)
+    {
+        FSeek(header.PointTriangleContactDescListEntry);
+        structPointTriangleContactDesc PointTriangleContactDescs[header.PointTriangleContactDescCount];
+    }
+    FSeek(header.CollisionCapsuleListEntry);
+    structCollisionCapsule CollisionCapsules[header.CollisionCapsuleCount];
+    if (Version != 250604242)
+    {
+        FSeek(header.Unknown2Entry);
+        structUnknown02 Unknown2[header.Unknown2Count];
+    }
+    /*FSeek(header.BatchInfoStringListEntry);
+    wstr_t StringList1[header.BatchInfoCount];
+    if (Version >= 241111720)
+    {
+        FSeek(header.Unknown7Entry);
+        wstr_t StringList2[header.ComponentList2Count];
+    }
+    if (Version >= 241111747 && Version != 250604242)
+    {
+        FSeek(header.Unknown8Entry);
+        wstr_t StringList3[header.ConfigInfoCount];
+    }*/
+    FSeek(header.DeformTriangleListEntry);
+    uint32 DeformTriangles[header.DeformInfoCount] <bgcolor=0xCDA800, fgcolor=0xDCDCDC>;
+    if (Version >= 241111720)
+    {
+        FSeek(header.DeformInfoEntry);
+        structDeformInfo DeformInfo[header.DeformInfoCount] <bgcolor=0x005AED, fgcolor=0x00C8FF>;
+        FSeek(header.UnknownDeformInfoEntry);
+        structUnknownDeformInfo UnknownDeformInfo[header.DeformInfoCount] <bgcolor=0xED5A00, fgcolor=0xFFC800>;
+    }
+    FSeek(header.UnknownControlPointInfoEntry);
+    structUnknownControlPointInfo UnknownControlPointInfo[header.UnknownControlPointInfoCount];
+    FSeek(header.Unknown9Entry);
+    int32 Unknown9[header.Unknown9Count] <bgcolor=0x732045>;
+    FSeek(header.DebugControlPointsEntry);
+    structDebugControlPoint DebugControlPoints[header.ControlPointCount] <bgcolor=0x737373>;
+    FSeek(header.DebugDistanceLinksEntry);
+    uint32 DebugDistanceLinks[header.DistanceLinkCount] <bgcolor=0x343434>;
+} 
+BODY <name="GCLO Body", open=true>;
+
+if (Version >= 241111720) BODY body;
