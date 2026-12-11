@@ -953,7 +953,7 @@ typedef struct
     if (Version >= 36)  uint64 SkinConstraintHashTableEntry;
     
     if (Version >= 35)  int32  HashTableItemCount;
-                        uint16 UnknownStructCount;
+    if (Version >= 105) uint16 UnknownStructCount;
                         uint16 ConeDriverCount;
                         uint16 ConstraintCount;
     if (Version >= 16)  uint16 DependencyCount;
@@ -966,7 +966,7 @@ typedef struct
     if (Version >= 12)  uint16 AimConstraintCount;
     if (Version >= 22)  uint16 MaterialConstraintInfoCount;
     if (Version >= 35 
-    && Version < 102)  uint16 UnknownUInt16;
+     && Version < 102)  uint16 UnknownUInt16;
     if (Version >= 29)  uint8  SectionCount;
                         uint8  UnknownUInt8;
                         uint8  UnknownUInt8;
