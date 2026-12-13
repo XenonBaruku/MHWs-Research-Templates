@@ -14,7 +14,6 @@
 //  Almost done...
 //  TODO:
 //      1) Editing (Maybe do this in Blender or something else)
-//      2) Full unicode support for hash generation
 //      
 // < SUPPORTED VERSIONS / GAMES >
 //     11       -  Resident Evil 2 Remake / Devil May Cry 5
@@ -162,8 +161,8 @@ typedef struct
 {
     local string readStr;
     int32 Index <comment="Index of hash in hash table.">;
-    local uint64 returnPos = FTell();
-    if (Index != 0xFFFFFFFF)
+    local uint64 returnPos;
+    if (Index != -1)
     {
         returnPos = FTell();
         FSeek(header.HashTableEntry + Index * 4);
@@ -214,41 +213,6 @@ void WriteWStrStringOffset (wstring writeWStr, uint64 offset, wstring sourceWStr
     { WriteWString(offset, writeWStr); }
 };
 
-// Function ConvertBytesToInts - from ConvertBytesToInts.1sc
-// Credit: Artur Babecki
-int64 ConvertBytesToInts (char type[],char dat[],int n)
-{
-    //  type[] - source type ("short","int","int64")
-    //   dat[] - array of bytes
-    //      n  - starting position in the array
-    // result  - int64  - do cast (short),(int),(FILETIME) etc. after invoking function
-    //                    for other  data types   
-    local int i,size;
-    local int64 value;
-    switch(type)
-      {
-        case "short":  size=sizeof(int); break;
-        case "int":   size=sizeof(int); break;
-        case "int64": size=sizeof(int64); break;
-        default:    default: 
-        MessageBox( idCancel,"ConvertBytesToInts ()", "wrong data type specified : "+type);Exit(-1);
-        Printf("Wrong data type in conversion\n");return 0;
-     }
-    
-    if(sizeof(dat)<n+size) {  MessageBox( idCancel,"ConvertBytesToInts ()","request out of array");Exit(-1);}
-    
-    
-    if(IsLittleEndian())
-        for( i = 0; i <size; i++ )
-        {
-        value = (value << 8) + (uchar)dat[size-i+n-1];
-        }
-    else
-        for(i=size;i>0;i--)   
-        {value = (value << 8) + (uchar)dat[size-i+n];}
-    return value;
-}
-
 uint32 fmix32(uint32 h) 
 {
     h ^= h >> 16;
@@ -263,52 +227,43 @@ uint32 murmurhash3_32(wstring key)
 {
     local uint32 c1 = 0xcc9e2d51;
     local uint32 c2 = 0x1b873593;
-    local uint32 n = 0xe6546b64;
     local uint32 len = WStrlen(key) * 2;
-    local byte data[len];
-    
-    local uint32 _;
-    for (_; _ < len; _++)
-    {
-        if (_ % 2 != 0)
-        {
-            data[_] = 0;
-        }
-        else
-        {
-            data[_] = key[_ - _ / 2];
-        }
-    }
-    
     local uint32 nblocks = len / 4;
-    local uint32 k1;
-    
+
     local uint32 h1 = 0xFFFFFFFF;
-    
-    local byte kb[4] = 0;
-    local int ki;
+
     local uint32 i;
-    for (i = 0; i < nblocks; i++) 
+    local uint32 k1;
+    for (i = 0; i < nblocks; i++)
     {
-        kb[2] = (data[i * 4 + 2]);
-        ki = ConvertBytesToInts("int", kb, 0);
-        k1 = (data[i * 4 + 3] ) | ki | (data[i * 4 + 1]) | data[i * 4 + 0];
+        k1  = (uint32)(key[i * 2 + 0] & 0xFFFF);
+        k1 |= (uint32)(key[i * 2 + 1] & 0xFFFF) << 16;
+
         k1 *= c1;
         k1 = (k1 << 15) | (k1 >> 17);
         k1 *= c2;
+
         h1 ^= k1;
         h1 = (h1 << 13) | (h1 >> 19);
         h1 = h1 * 5 + 0xe6546b64;
     }
 
-    local uint32 tail_index = nblocks * 4;
+    local uint32 tail = nblocks * 4;
     k1 = 0;
-    switch (len & 3) 
+    local uint8 b0;
+    local uint8 b1;
+    local uint8 b2;
+    if (tail + 2 <= len) { b0 = (uint8)(key[tail / 2] & 0xFF); b1 = (uint8)((key[tail / 2] >> 8) & 0xFF); }
+    else if (tail + 1 <= len) { b0 = (uint8)(key[tail / 2] & 0xFF); b1 = 0; }
+    else { b0 = 0; b1 = 0; }
+    b2 = (tail + 3 <= len) ? (uint8)(key[(tail + 2) / 2] & 0xFF) : 0;
+
+    switch (len & 3)
     {
-        case 3: k1 ^= data[tail_index + 2] << 16;
-        case 2: k1 ^= data[tail_index + 1] << 8;
+        case 3: k1 ^= b2 << 16;
+        case 2: k1 ^= b1 << 8;
         case 1:
-                k1 ^= data[tail_index + 0];
+                k1 ^= b0;
                 k1 *= c1;
                 k1 = (k1 << 15) | (k1 >> 17);
                 k1 *= c2;
@@ -436,8 +391,11 @@ typedef struct
             uint8        UnknownUInt8;
             uint16       ConeDriverIndex;
             uint8        UnknownUInt8;
+            
+            if (ConeDriverIndex != 0xFF) local string readStr = Str("(%u) %s : %f deg", ConeDriverIndex, parentof(parentof(parentof(parentof(this)))).ConeDrivers.ConeDriver[ConeDriverIndex].Name.WString, AngleDeg);
+            else local string readStr = Str("(%u) : %f", ConeDriverIndex, AngleDeg);
         }
-        ConeDriverInfo[Count] <read=Str("(%u) %s : %f", ConeDriverIndex, parentof(parentof(parentof(parentof(this)))).ConeDrivers.ConeDriver[ConeDriverIndex].Name.WString, AngleDeg), optimize=false>;
+        ConeDriverInfo[Count] <read=readStr, optimize=false>;
     }
     FSeek(ReturnPos);
 } 
@@ -473,13 +431,11 @@ typedef struct
     { hash           SourceHash <name="Source: Hash", comment="Hash here is read from file directly.">; }
     if (Version >= 105)
     {
-        int32        UnknownInt32;
+        uint32        UnknownUInt32;
+        uint32        UnknownUInt32;
     }
-    else
-    {
-        uint16       ComplexMappingInfoCount <fgcolor=cLtGreen>;
-        uint16       UnknownUInt16 <fgcolor=cLtBlue>;
-    }
+    uint16           ComplexMappingInfoCount <fgcolor=cLtGreen>;
+    uint16           UnknownUInt16 <fgcolor=cLtBlue>;
     UpdateTimingID   UpdateTiming <name="UnknownUInt8 (UpdateTiming?)", comment="Not sure.">;
     TransformIDSrc   Transformation <name="UnknownUInt8 (Transformation?)", comment="Not sure.">;
     AxisID           SourceAxis <name="Source: Axis">;
@@ -491,12 +447,6 @@ typedef struct
     range3           MapFromRange <name="MapFrom: Range">;
     range3           MapToRange <name="MapTo: Range">;
     vec4             UnknownVector4D;
-    if (Version >= 105)
-    {
-        uint16       ComplexMappingInfoCount <fgcolor=cLtGreen>;
-        uint16       UnknownUInt16 <fgcolor=cLtBlue>;
-        float        UnknownFloat32;
-    }
     
     returnPos = FTell();
     FSeek(ComplexMappingInfoOffset);
