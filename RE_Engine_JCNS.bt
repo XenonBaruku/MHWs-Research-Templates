@@ -3,7 +3,7 @@
 //
 //      File: RE_Engine_JCNS.bt
 //   Authors: XenonValstrax
-//   Version: 0.65.16
+//   Version: 0.65.17
 //   Purpose: Parsing Joint Constraints (*.jcns) files from most RE Engine games
 //  Category: RE Engine
 // File Mask: *.jcns.*
@@ -326,26 +326,14 @@ uint32 murmurhash3_32(wstring key)
 
 typedef struct
 {
-    uint32 UnknownUInt32;
-    if (_ > 0)
-    {
-        uint32 UnknownIndex;
-        uint8  A <bgcolor=cBlack>;
-        uint8  B <bgcolor=cBlack>;
-        uint8  C <bgcolor=cBlack>;
-        uint8  D <bgcolor=cBlack>;
-        local string readStr = Str("%u: %u [%u, %u, %u, %u]", UnknownUInt32, UnknownIndex, A, B, C, D);
-    }
-    else
-    {
-        uint8  A <bgcolor=cBlack>;
-        uint8  B <bgcolor=cBlack>;
-        uint8  C <bgcolor=cBlack>;
-        uint8  D <bgcolor=cBlack>;
-        local string readStr = Str("%u: [%u, %u, %u, %u]", UnknownUInt32, A, B, C, D);
-    }
+    uint32 UnknownUInt32_0;
+    uint8  A <bgcolor=cBlack>;
+    uint8  B <bgcolor=cBlack>;
+    uint8  C <bgcolor=cBlack>;
+    uint8  D <bgcolor=cBlack>;
+    uint32 UnknownUInt32_1;
 } 
-UnknownStruct_01 <read=readStr, optimize=false>;
+UnknownStruct_01 <read=Str("%u, [%u, %u, %u, %u], %u", this.UnknownUInt32_0, this.A, this.B, this.C, this.D, this.UnknownUInt32_1), optimize=false>;
 
 // -- SECTION 0 --
 // struct ConeDriver_v2
@@ -933,7 +921,7 @@ typedef struct
         QWORD  UnknownQWORD;
     } Tags <comment="Usually the same in most files from diffent RE games.">;
     FSeek(Tags.DataEntry);
-                       // Just some OCD's...
+                        // Just some OCD's...
     if (Version >= 105) uint64 UnknownStructEntry <format=hex>;
                         uint64 ConeDriverTableEntry <format=hex>;
                         uint64 ConstraintInfoEntry <format=hex>;
@@ -977,11 +965,7 @@ HEADER <name="JCNS Header">;
 
 typedef struct 
 {
-    for (_ = 0; _ < header.UnknownStructCount; ++_)
-    {
-        UnknownStruct_01 UnknownStruct;
-    }
-    uint32 UnknownUInt32;
+    UnknownStruct_01 UnknownStruct[header.UnknownStructCount];
 }
 UNKNSTRUCTLIST <name="JCNS Unknown Struct List", read=header.UnknownStructCount, fgcolor=0xAC97D3>;
 
